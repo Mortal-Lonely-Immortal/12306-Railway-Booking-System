@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE generatorConfiguration
+        PUBLIC "-//mybatis.org//DTD MyBatis Generator Configuration 1.0//EN"
+        "https://mybatis.org/dtd/mybatis-generator-config_1_0.dtd">
+
+<generatorConfiguration>
+    <context id="next12306" targetRuntime="MyBatis3">
+        <commentGenerator>
+            <property name="suppressAllComments" value="true"/>
+        </commentGenerator>
+
+        <!-- 数据库连接 — 运行时通过 -D 传参或设环境变量 -->
+        <jdbcConnection
+                driverClass="com.mysql.cj.jdbc.Driver"
+                connectionURL="jdbc:mysql://localhost:3306/test1?useSSL=false&amp;serverTimezone=Asia/Shanghai&amp;characterEncoding=utf8"
+                userId="${MYSQL_USER}"
+                password="${MYSQL_PASSWORD}"/>
+
+        <!-- 实体类 → common 模块 -->
+        <javaModelGenerator targetPackage="com.next.model" targetProject="../common/src/main/java">
+            <property name="enableSubPackages" value="true"/>
+            <property name="trimStrings" value="true"/>
+        </javaModelGenerator>
+
+        <!-- Mapper XML → common 模块 -->
+        <sqlMapGenerator targetPackage="mappers" targetProject="../common/src/main/resources">
+            <property name="enableSubPackages" value="true"/>
+        </sqlMapGenerator>
+
+        <!-- Mapper 接口 → common 模块 -->
+        <javaClientGenerator type="XMLMAPPER" targetPackage="com.next.dao" targetProject="../common/src/main/java">
+            <property name="enableSubPackages" value="true"/>
+        </javaClientGenerator>
+
+        <!-- ========== 全部11张表 ========== -->
+        <table tableName="sys_user" domainObjectName="SysUser"
+               enableCountByExample="false" enableUpdateByExample="false"
+               enableDeleteByExample="false" enableSelectByExample="false"/>
+
+        <table tableName="train_city" domainObjectName="TrainCity"
+               enableCountByExample="false" enableUpdateByExample="false"
+               enableDeleteByExample="false" enableSelectByExample="false"/>
+
+        <table tableName="train_station" domainObjectName="TrainStation"
+               enableCountByExample="false" enableUpdateByExample="false"
+               enableDeleteByExample="false" enableSelectByExample="false"/>
+
+        <table tableName="train_number" domainObjectName="TrainNumber"
+               enableCountByExample="false" enableUpdateByExample="false"
+               enableDeleteByExample="false" enableSelectByExample="false"/>
+
+        <table tableName="train_number_detail" domainObjectName="TrainNumberDetail"
+               enableCountByExample="false" enableUpdateByExample="false"
+               enableDeleteByExample="false" enableSelectByExample="false"/>
+
+        <table tableName="train_traveller" domainObjectName="TrainTraveller"
+               enableCountByExample="false" enableUpdateByExample="false"
+               enableDeleteByExample="false" enableSelectByExample="false"/>
+
+        <table tableName="train_user" domainObjectName="TrainUser"
+               enableCountByExample="false" enableUpdateByExample="false"
+               enableDeleteByExample="false" enableSelectByExample="false"/>
+
+        <table tableName="train_user_traveller" domainObjectName="TrainUserTraveller"
+               enableCountByExample="false" enableUpdateByExample="false"
+               enableDeleteByExample="false" enableSelectByExample="false"/>
+
+        <table tableName="train_seat" domainObjectName="TrainSeat"
+               enableCountByExample="false" enableUpdateByExample="false"
+               enableDeleteByExample="false" enableSelectByExample="false"/>
+
+        <table tableName="train_order" domainObjectName="TrainOrder"
+               enableCountByExample="false" enableUpdateByExample="false"
+               enableDeleteByExample="false" enableSelectByExample="false"/>
+
+        <table tableName="train_order_detail" domainObjectName="TrainOrderDetail"
+               enableCountByExample="false" enableUpdateByExample="false"
+               enableDeleteByExample="false" enableSelectByExample="false"/>
+    </context>
+</generatorConfiguration>

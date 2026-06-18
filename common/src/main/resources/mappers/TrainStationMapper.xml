@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.next.dao.TrainStationMapper" >
+  <resultMap id="BaseResultMap" type="com.next.model.TrainStation" >
+    <id column="id" property="id" jdbcType="INTEGER" />
+    <result column="name" property="name" jdbcType="VARCHAR" />
+    <result column="city_id" property="cityId" jdbcType="INTEGER" />
+  </resultMap>
+  <sql id="Base_Column_List" >
+    id, name, city_id
+  </sql>
+  <select id="selectByPrimaryKey" resultMap="BaseResultMap" parameterType="java.lang.Integer" >
+    select 
+    <include refid="Base_Column_List" />
+    from train_station
+    where id = #{id,jdbcType=INTEGER}
+  </select>
+  <delete id="deleteByPrimaryKey" parameterType="java.lang.Integer" >
+    delete from train_station
+    where id = #{id,jdbcType=INTEGER}
+  </delete>
+  <insert id="insert" parameterType="com.next.model.TrainStation" >
+    insert into train_station (id, name, city_id
+      )
+    values (#{id,jdbcType=INTEGER}, #{name,jdbcType=VARCHAR}, #{cityId,jdbcType=INTEGER}
+      )
+  </insert>
+  <insert id="insertSelective" parameterType="com.next.model.TrainStation" >
+    insert into train_station
+    <trim prefix="(" suffix=")" suffixOverrides="," >
+      <if test="id != null" >
+        id,
+      </if>
+      <if test="name != null" >
+        name,
+      </if>
+      <if test="cityId != null" >
+        city_id,
+      </if>
+    </trim>
+    <trim prefix="values (" suffix=")" suffixOverrides="," >
+      <if test="id != null" >
+        #{id,jdbcType=INTEGER},
+      </if>
+      <if test="name != null" >
+        #{name,jdbcType=VARCHAR},
+      </if>
+      <if test="cityId != null" >
+        #{cityId,jdbcType=INTEGER},
+      </if>
+    </trim>
+  </insert>
+  <update id="updateByPrimaryKeySelective" parameterType="com.next.model.TrainStation" >
+    update train_station
+    <set >
+      <if test="name != null" >
+        name = #{name,jdbcType=VARCHAR},
+      </if>
+      <if test="cityId != null" >
+        city_id = #{cityId,jdbcType=INTEGER},
+      </if>
+    </set>
+    where id = #{id,jdbcType=INTEGER}
+  </update>
+  <select id="getCityIdByStationId" resultType="java.lang.Integer" parameterType="java.lang.Integer" >
+    select city_id from train_station where id = #{stationId,jdbcType=INTEGER}
+  </select>
+  <select id="getAll" resultMap="BaseResultMap">
+    select
+    <include refid="Base_Column_List" />
+    from train_station
+</select>
+
+  <update id="updateByPrimaryKey" parameterType="com.next.model.TrainStation" >
+    update train_station
+    set name = #{name,jdbcType=VARCHAR},
+      city_id = #{cityId,jdbcType=INTEGER}
+    where id = #{id,jdbcType=INTEGER}
+  </update>
+
+  <!--
+    省市区→车站 三级联查（AllWithProvince = 全量 + 带省份信息）
+
+    JOIN（内连接 = 交集连表）：三张表按外键依次串起来，只返回完全匹配的行
+      train_province p  — p 是表别名（Alias = 短代号），省的元数据表
+      JOIN train_city c   — 市表通过 province_id 挂到省下
+      JOIN train_station s — 站表通过 city_id 挂到市下
+
+    列别名 AS（Alias = 字段重命名）：三张表都有 id/name 列，不加别名返回的 HashMap 里 key 会互相覆盖
+      p.id AS provinceId → 省的 id 在结果集里叫 provinceId
+      c.name AS cityName  → 市名叫 cityName，和 stationName 区分
+
+    一对多展开（Flat = 平铺/展开）：省→市→站是三层嵌套关系，JOIN 后展开成"站"粒度的扁平行
+      1个省有N个市，1个市有M个站 → 最终行数 = 站的总数（~2000 行）
+      省名/市名在每一行都重复出现，Java 端用 computeIfAbsent 归组合并
+
+    resultType="java.util.HashMap"：不写实体类映射，每行返一个 HashMap（列名=key, 列值=value）
+      为什么用 HashMap 而不是实体类？横跨三张表，没有现成的 model，临时建一个类只用一次太重
+
+    ORDER BY p.id, c.id, s.id：省→市→站三级排序，保证同省的行连续，Java 遍历时能顺序组装
+  -->
+  <select id="getAllWithProvince" resultType="java.util.HashMap">
+    SELECT
+      p.id AS provinceId, p.name AS provinceName, p.short_name AS provinceShortName,
+      c.id AS cityId, c.name AS cityName,
+      s.id AS stationId, s.name AS stationName
+    FROM train_province p
+    JOIN train_city c ON c.province_id = p.id
+    JOIN train_station s ON s.city_id = c.id
+    ORDER BY p.id, c.id, s.id
+  </select>
+</mapper>

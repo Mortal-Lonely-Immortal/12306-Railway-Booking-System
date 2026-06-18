@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.next.dao.AnalyticsMapper">
+
+  <!-- 统计卡片 -->
+  <select id="countTrains" resultType="java.lang.Integer">
+    SELECT COUNT(*) FROM train_number
+  </select>
+
+  <select id="todayRevenue" resultType="java.lang.Integer">
+    SELECT COALESCE(SUM(total_money), 0) FROM t_train_order.train_order WHERE ticket = #{ticket} AND status = 20
+  </select>
+
+  <select id="countUsers" resultType="java.lang.Integer">
+    SELECT COUNT(*) FROM train_user
+  </select>
+
+  <select id="countTodayOrders" resultType="java.lang.Integer">
+    SELECT COUNT(*) FROM t_train_order.train_order WHERE ticket = #{ticket}
+  </select>
+
+  <!-- 按小时统计（柱状图） -->
+  <select id="ordersByHour" resultType="java.util.HashMap">
+    SELECT HOUR(create_time) AS `hour`, COUNT(*) AS `cnt`
+    FROM t_train_order.train_order
+    WHERE ticket = #{ticket}
+    GROUP BY HOUR(create_time)
+    ORDER BY `hour`
+  </select>
+
+  <!-- 按状态统计（饼图）: 10=未支付 20=已支付 30=超时取消 40=用户取消 -->
+  <select id="ordersByStatus" resultType="java.util.HashMap">
+    SELECT `status`, COUNT(*) AS `cnt`
+    FROM t_train_order.train_order
+    WHERE ticket = #{ticket}
+    GROUP BY `status`
+  </select>
+
+  <!-- 按出发站统计 TOP10 -->
+  <select id="ordersByStation" resultType="java.util.HashMap">
+    SELECT s.`name` AS `station`, COUNT(*) AS `cnt`
+    FROM t_train_order.train_order o
+    JOIN train_station s ON o.from_station_id = s.id
+    WHERE o.ticket = #{ticket}
+    GROUP BY o.from_station_id
+    ORDER BY `cnt` DESC
+    LIMIT 10
+  </select>
+
+  <!-- 按省份+车站统计当日订单（中国地图热力图数据源） -->
+  <select id="ordersByProvinceStation" resultType="java.util.HashMap">
+    SELECT p.`name` AS `province`, p.`short_name` AS `shortName`,
+           s.`name` AS `station`, COUNT(*) AS `cnt`
+    FROM t_train_order.train_order o
+    JOIN train_station s ON o.from_station_id = s.id
+    JOIN train_city c ON s.city_id = c.id
+    JOIN train_province p ON c.province_id = p.id
+    WHERE o.ticket = #{ticket}
+    GROUP BY p.id, s.id
+    ORDER BY p.`name`, `cnt` DESC
+  </select>
+
+</mapper>
