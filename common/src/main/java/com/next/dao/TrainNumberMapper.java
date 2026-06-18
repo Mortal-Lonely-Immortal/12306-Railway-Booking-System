@@ -29,4 +29,6 @@ public interface TrainNumberMapper {
      * 按车次编号查一条记录（用于新增/修改时查重）
      */
     TrainNumber findByName(@Param("name") String name);
+
+    List<String> findNamesByStationPair(@Param("fromStationId") Integer fromStationId, @Param("toStationId") Integer toStationId);
 }

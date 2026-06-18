@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import javax.annotation.Resource;
 // TimeUnit（时间单位枚举）：设缓存过期时间用（MINUTES/HOURS/DAYS）
 import java.util.concurrent.TimeUnit;
+import java.util.List;
 
 /**
  * 车次 Service（TrainNumber = 车次编号如 G1/D311/K1805，Service = 业务逻辑层）
@@ -136,6 +137,10 @@ public class TrainNumberService {
             trainNumberCache.put(name, trainNumber);                   // 塞回缓存，下次同一个 name 直接命中
         }
         return trainNumber;                                          // 查到了返回对象，查不到返回 null
+    }
+
+    public List<String> findNamesByStationPair(Integer fromStationId, Integer toStationId) {
+        return trainNumberMapper.findNamesByStationPair(fromStationId, toStationId);
     }
 
 }

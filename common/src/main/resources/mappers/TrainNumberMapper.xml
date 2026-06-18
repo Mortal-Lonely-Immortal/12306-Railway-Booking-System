@@ -135,6 +135,16 @@
     from train_number
     where name = #{name,jdbcType=VARCHAR}
   </select>
+
+  <select id="findNamesByStationPair" resultType="java.lang.String" >
+    SELECT DISTINCT tn.name
+    FROM train_number tn
+    JOIN train_number_detail a ON tn.id = a.train_number_id
+    JOIN train_number_detail b ON tn.id = b.train_number_id
+    WHERE a.from_station_id = #{fromStationId} AND b.to_station_id = #{toStationId}
+      AND a.station_index &lt;= b.station_index
+    ORDER BY tn.name
+  </select>
   <update id="updateByPrimaryKey" parameterType="com.next.model.TrainNumber" >
     update train_number
     set name = #{name,jdbcType=VARCHAR},
