@@ -3,12 +3,14 @@ package com.next.controller;
 import com.next.common.JsonData;
 import com.next.common.RequestHolder;
 import com.next.dto.TrainNumberLeftDto;
+import com.next.model.TrainNumber;
 import com.next.model.TrainOrder;
 import com.next.model.TrainUser;
 import com.next.param.CancelOrderParam;
 import com.next.param.GrabTicketParam;
 import com.next.param.PayOrderParam;
 import com.next.param.SearchLeftCountParam;
+import com.next.service.TrainNumberService;
 import com.next.service.TrainOrderService;
 import com.next.service.TrainSeatService;
 import com.next.service.TransactionService;
@@ -58,6 +60,9 @@ public class FrontController {
 
     @Resource
     private TransactionService transactionService;
+
+    @Resource
+    private TrainNumberService trainNumberService;
 
     /**
      * 余票查询 —— 根据出发站/到达站/日期，查出所有可选车次及剩余票数
@@ -120,18 +125,23 @@ public class FrontController {
         try {
             return JsonData.success(trainSeatService.grabTicket(param, trainUser));
         } catch (Exception e) {
+            log.warn("grabTicket real booking failed, fallback to SIM order. number={} from={} to={} date={} error={}",
+                    param.getNumber(), param.getFromStationId(), param.getToStationId(), param.getDate(), e.getMessage());
             // 模拟订单 — 写入真实数据库
             String orderId = "SIM" + System.currentTimeMillis();
             String date = param.getDate();
             if (date != null && date.length() == 8) {
                 date = date.substring(0, 4) + "-" + date.substring(4, 6) + "-" + date.substring(6);
             }
+            // 查真实车次 ID，而不是硬编码 0
+            TrainNumber tn = trainNumberService.findByNameFromCache(param.getNumber());
+            int realTrainNumberId = tn != null ? tn.getId() : 0;
             Date now = new Date();
             TrainOrder order = TrainOrder.builder()
                 .orderId(orderId)
                 .userId(trainUser.getId())
                 .ticket(date)
-                .trainNumberId(0)
+                .trainNumberId(realTrainNumberId)
                 .fromStationId(param.getFromStationId())
                 .toStationId(param.getToStationId())
                 .trainStart(now)

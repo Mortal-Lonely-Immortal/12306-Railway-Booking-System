@@ -56,6 +56,12 @@
             <artifactId>hibernate-validator</artifactId>
         </dependency>
 
+        <!-- bcrypt -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-crypto</artifactId>
+        </dependency>
+
         <!-- tool -->
         <dependency>
             <groupId>org.apache.commons</groupId>

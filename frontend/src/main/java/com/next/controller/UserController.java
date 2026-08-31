@@ -21,6 +21,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
 import javax.annotation.Resource;
+import javax.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.io.PrintWriter;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -236,6 +239,77 @@ public class UserController {
      * @param travellerNameMap    乘车人 ID → 姓名映射
      * @return                    拼接好的座位展示字符串，如 "张三 3车5排A座; 李四 4车1排C座"
      */
+    /**
+     * 导出当前用户的订单为 CSV 文件（Export = 导出，CSV = 逗号分隔值文件）
+     *
+     * <p>Content-Type 设为 text/csv；charset=UTF-8，前端可用 &lt;a download&gt; 或
+     * window.open 触发浏览器下载。BOM 头保证 Excel 正确识别中文。</p>
+     */
+    @RequestMapping("/exportOrders.csv")
+    @ResponseBody
+    public void exportOrdersCsv(HttpServletResponse response) throws IOException {
+        TrainUser trainUser = RequestHolder.getCurrentUser();
+        List<TrainOrder> orderList = trainOrderService.getOrderList(trainUser.getId());
+
+        response.setContentType("text/csv;charset=UTF-8");
+        response.setHeader("Content-Disposition", "attachment;filename=orders.csv");
+
+        PrintWriter writer = response.getWriter();
+        // BOM for Excel UTF-8
+        writer.write('﻿');
+        writer.println("订单号,车次,日期,出发站,到达站,发车时间,到达时间,金额(元),状态");
+
+        DateTimeFormatter df = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+        ZoneId zoneId = ZoneId.systemDefault();
+
+        for (TrainOrder order : orderList) {
+            if (order == null) continue;
+            String fromStation = trainStationService.getStationNameById(order.getFromStationId());
+            String toStation = trainStationService.getStationNameById(order.getToStationId());
+            String startTime = order.getTrainStart().toInstant().atZone(zoneId).toLocalDateTime().format(df);
+            String endTime = order.getTrainEnd().toInstant().atZone(zoneId).toLocalDateTime().format(df);
+            String statusText;
+            switch (order.getStatus()) {
+                case 10: statusText = "待支付"; break;
+                case 20: statusText = "已支付"; break;
+                case 30: statusText = "已取消"; break;
+                case 40: statusText = "已退款"; break;
+                default: statusText = "未知";
+            }
+
+            writer.print(order.getOrderId());
+            writer.print(',');
+            writer.print(escapeCsv(order.getTrainNumberId()));
+            writer.print(',');
+            writer.print(escapeCsv(order.getTicket()));
+            writer.print(',');
+            writer.print(escapeCsv(fromStation));
+            writer.print(',');
+            writer.print(escapeCsv(toStation));
+            writer.print(',');
+            writer.print(escapeCsv(startTime));
+            writer.print(',');
+            writer.print(escapeCsv(endTime));
+            writer.print(',');
+            writer.print(order.getTotalMoney());
+            writer.print(',');
+            writer.println(escapeCsv(statusText));
+        }
+        writer.flush();
+    }
+
+    /**
+     * CSV 字段转义——字段中含逗号、引号或换行时，用双引号包裹
+     */
+    private String escapeCsv(Object value) {
+        if (value == null) return "";
+        String s = value.toString();
+        if (s.contains(",") || s.contains("\"") || s.contains("\n")) {
+            return "\"" + s.replace("\"", "\"\"") + "\"";
+        }
+        return s;
+    }
+
     private String generateSeatInfo(Collection<TrainOrderDetail> tmpOrderDetailList,
                                     Map<Long, String> travellerNameMap) {
         if (CollectionUtils.isEmpty(tmpOrderDetailList)) {

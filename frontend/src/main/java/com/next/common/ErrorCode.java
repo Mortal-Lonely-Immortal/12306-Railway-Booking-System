@@ -27,8 +27,9 @@ import lombok.Getter;
 public enum ErrorCode {
 
     // 枚举常量（枚举 = enum，常量 = 固定不变的值）
-    SYSTEM_ERROR(1, "系统异常"),          // (1, "系统异常") = 调构造器 new ErrorCode(1, "系统异常")
-    USER_NOT_LOGIN(2, "用户未登录");      // 英文分号结尾——枚举常量定义完了
+    SYSTEM_ERROR(1, "系统异常"),
+    USER_NOT_LOGIN(2, "用户未登录"),
+    CSRF_ERROR(3, "CSRF校验失败，请刷新页面后重试");
 
     /**
      * 枚举构造器（构造 = Constructor = new 对象时调用）

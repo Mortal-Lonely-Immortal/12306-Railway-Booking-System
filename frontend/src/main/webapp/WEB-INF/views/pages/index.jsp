@@ -27,8 +27,36 @@
 
   <!-- Hero 横幅（Hero = 首屏大标题区） -->
   <div class="hero" v-if="!showResults">
+    <!-- 背景几何装饰：放射线 + 同心圆（呼应「全国高铁网」母题，纯装饰） -->
+    <div class="hero-geo" aria-hidden="true">
+      <svg viewBox="0 0 600 400" preserveAspectRatio="xMinYMid meet">
+        <g stroke="#1A1A1A" stroke-width="1.5">
+          <line x1="0" y1="0" x2="600" y2="120"/>
+          <line x1="0" y1="0" x2="600" y2="240"/>
+          <line x1="0" y1="0" x2="600" y2="360"/>
+          <line x1="0" y1="0" x2="420" y2="400"/>
+          <line x1="0" y1="0" x2="200" y2="400"/>
+        </g>
+        <g fill="#C41E3A">
+          <circle cx="420" cy="168" r="4"/>
+          <circle cx="560" cy="336" r="5"/>
+          <circle cx="300" cy="288" r="3.5"/>
+        </g>
+      </svg>
+    </div>
+    <div class="hero-sun" aria-hidden="true"></div>
+
+    <span class="hero-tagline">追 风 逐 电 · 中 国 速 度</span>
     <h1>中国<span class="accent">高铁</span>票务系统</h1>
     <p>覆盖全国 2000+ 车站，实时查询余票，即搜即得</p>
+
+    <!-- 热门路线跑马灯（Marquee = 无缝横向滚动，纯装饰） -->
+    <div class="hero-routes" aria-hidden="true">
+      <div class="hero-routes-track">
+        <span class="hero-route">北京 <span class="r-arrow">→</span> 上海</span><span class="hero-route"><span class="r-dot"></span> 北京 <span class="r-arrow">→</span> 广州</span><span class="hero-route"><span class="r-dot"></span> 成都 <span class="r-arrow">→</span> 重庆</span><span class="hero-route"><span class="r-dot"></span> 武汉 <span class="r-arrow">→</span> 长沙</span><span class="hero-route"><span class="r-dot"></span> 西安 <span class="r-arrow">→</span> 郑州</span><span class="hero-route"><span class="r-dot"></span> 杭州 <span class="r-arrow">→</span> 南京</span><span class="hero-route"><span class="r-dot"></span> 深圳 <span class="r-arrow">→</span> 广州</span><span class="hero-route"><span class="r-dot"></span> 沈阳 <span class="r-arrow">→</span> 大连</span>
+        <span class="hero-route">北京 <span class="r-arrow">→</span> 上海</span><span class="hero-route"><span class="r-dot"></span> 北京 <span class="r-arrow">→</span> 广州</span><span class="hero-route"><span class="r-dot"></span> 成都 <span class="r-arrow">→</span> 重庆</span><span class="hero-route"><span class="r-dot"></span> 武汉 <span class="r-arrow">→</span> 长沙</span><span class="hero-route"><span class="r-dot"></span> 西安 <span class="r-arrow">→</span> 郑州</span><span class="hero-route"><span class="r-dot"></span> 杭州 <span class="r-arrow">→</span> 南京</span><span class="hero-route"><span class="r-dot"></span> 深圳 <span class="r-arrow">→</span> 广州</span><span class="hero-route"><span class="r-dot"></span> 沈阳 <span class="r-arrow">→</span> 大连</span>
+      </div>
+    </div>
   </div>
 
   <!-- 查询面板 -->
@@ -137,6 +165,7 @@
       <div class="panel-header">
         <div class="panel-title">我的订单</div>
         <div class="panel-header-actions">
+          <a class="btn btn-sm" style="background:var(--cr);color:var(--white);border-color:var(--cr);text-decoration:none" href="/user/exportOrders.csv">导出CSV</a>
           <button class="btn btn-ghost btn-sm" @click="showOrders = false">关闭</button>
         </div>
       </div>
@@ -341,18 +370,27 @@
   </div>
 
   <!-- AI 聊天悬浮按钮 -->
-  <button class="chat-fab" @click="toggleChat" title="AI 智能助手">+</button>
+  <button class="chat-fab" @click="toggleChat" title="AI 智能助手">
+    <span class="fab-tip">AI 智能助手</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3" y="7" width="18" height="13" rx="3"/>
+      <path d="M8 7V5a4 4 0 018 0v2"/>
+      <circle cx="9" cy="13" r="0.6" fill="currentColor"/>
+      <circle cx="15" cy="13" r="0.6" fill="currentColor"/>
+      <path d="M9.5 16c.7.7 1.6 1 2.5 1s1.8-.3 2.5-1"/>
+    </svg>
+  </button>
 
   <!-- AI 聊天面板 -->
   <div class="chat-panel" v-if="showChat">
     <div class="chat-panel-header">
-      <span class="chat-panel-title">AI 订票助手</span>
+      <span class="chat-panel-title">AI 智能助手</span>
       <button class="btn btn-sm btn-ghost" style="color:var(--cw);border-color:rgba(245,240,232,0.3)" @click="clearChat">新对话</button>
       <button class="btn btn-sm btn-ghost" style="color:var(--cw)" @click="showChat = false">&times;</button>
     </div>
     <div class="chat-messages" ref="chatMessages">
       <div v-if="chatMessages.length === 0" style="text-align:center;color:var(--text-dim);padding:24px;font-size:12px">
-        我是 12306 智能助手<br>帮你查车次、查余票、下单<br>直接跟我说就好
+        我是 12306 智能助手<br>帮你查车次、查余票、下单<br>也能问我退改签、学生票等规则<br>直接跟我说就好
       </div>
       <div v-for="(msg, idx) in chatMessages" :key="idx" class="chat-msg" :class="msg.role">
         {{ msg.text }}
@@ -373,6 +411,7 @@
     app = Vue.createApp({
       data: function(){ return {
         user: null,
+        csrfToken: null,
         provinceTree: [],
         search: { fromProvinceId: '', fromStationId: '', toProvinceId: '', toStationId: '', date: '' },
         showResults: false,
@@ -453,8 +492,12 @@
           var self = this;
           fetch('/info.json').then(function(r){ return r.json(); }).then(function(d){
             if (d.ret && d.data) {
-              self.user = d.data;
-              // 登录态存在时，同步拉取认证状态
+              if (d.data.user) {
+                self.user = d.data.user;
+                self.csrfToken = d.data.csrfToken || null;
+              } else {
+                self.user = d.data;
+              }
               self.fetchVerifyStatus();
             }
           });
@@ -501,6 +544,7 @@
               self.user = d.data;
               self.showLoginModal = false;
               self.resetLoginForm();
+              self.fetchUser();
               // 登录成功后拉认证状态
               self.fetchVerifyStatus();
             } else {
@@ -539,7 +583,7 @@
               + '&adultFlag=' + this.newTravellerType;
           fetch('/user/addTraveller.json', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-TOKEN': self.csrfToken || '' },
             body: body
           }).then(function(r){ return r.json(); }).then(function(d){
             self.addTravellerLoading = false;
@@ -578,7 +622,7 @@
               + '&idNumber=' + encodeURIComponent(this.verifyIdNumber);
           fetch('/verify.json', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-TOKEN': self.csrfToken || '' },
             body: body
           }).then(function(r){ return r.json(); }).then(function(d){
             self.verifyLoading = false;
@@ -602,6 +646,7 @@
           var self = this;
           fetch('/logout.json').then(function(r){ return r.json(); }).then(function(){
             self.user = null;
+            self.csrfToken = null;
             self.showResults = false;
             self.showOrders = false;
           });
@@ -643,7 +688,7 @@
               + '&travellerIds=' + this.selectedTravellerIds.join(',');
           fetch('/front/grab.json', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-TOKEN': self.csrfToken || '' },
             body: body
           }).then(function(r){ return r.json(); }).then(function(d){
             self.bookLoading = false;
@@ -699,7 +744,7 @@
           var body = JSON.stringify({ message: msg, sessionId: self.chatSessionId || undefined });
           fetch('/ai/chat', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': self.csrfToken || '' },
             body: body
           }).then(function(r){ return r.json(); }).then(function(d){
             self.chatLoading = false;
@@ -719,7 +764,7 @@
           var self = this;
           fetch('/ai/chat/clear', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': self.csrfToken || '' },
             body: JSON.stringify({ sessionId: self.chatSessionId || '' })
           }).then(function(r){ return r.json(); }).then(function(){
             self.chatMessages = [];

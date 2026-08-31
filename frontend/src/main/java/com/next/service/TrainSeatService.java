@@ -451,17 +451,17 @@ public class TrainSeatService {
         // ② 发延迟支付检查消息 —— 30 分钟后检查订单是否已支付
         // 如果未支付则自动取消订单、释放座位（回滚占座）
         //
-        // 延迟投递原理——RabbitMQ TTL + DLX（Dead Letter Exchange = 死信交换机）：
-        //   1) 消息被发送到 TTL 队列（设置了消息存活时间 30 分钟）
-        //   2) 30 分钟内消费者不在这个队列消费
-        //   3) 30 分钟后消息超时，自动转发到 DLX（死信交换机）
-        //   4) DLX 路由到实际消费队列，消费者（另一个服务）处理支付检查
-        // 这样就不需要额外写定时任务轮询，靠 MQ 本身特性实现定时触发
+        // 延迟投递原理——rabbitmq_delayed_message_exchange 延迟交换机插件 + x-delay 头：
+        //   1) 消息发到延迟交换机（DELAY_EXCHANGE，setDelayed(true)），带上 x-delay 头 = 30 分钟
+        //   2) 插件把消息挂起 30 分钟，期间不投递给任何队列
+        //   3) 30 分钟到期后，插件按路由键投递到延迟队列（DELAY_QUEUE）
+        //   4) RabbitDelayMqServer 监听到延迟队列，处理支付检查
+        // 这样就不需要额外写定时任务轮询，靠 MQ 延迟插件本身实现定时触发
         MessageBody messageBody2 = new MessageBody();
         messageBody2.setTopic(QueueTopic.ORDER_PAY_DELAY_CHECK);
         messageBody2.setDetail(JsonMapper.obj2String(trainOrder));
-        messageBody2.setDelay(30 * 60 * 1000);  // setDelay = 设置消息 TTL（毫秒），30min 后过期
-        rabbitMqClient.sendDelay(messageBody2, 30 * 60 * 1000);  // sendDelay = 发到 TTL 队列
+        messageBody2.setDelay(30 * 60 * 1000);  // setDelay = 把延迟毫秒数写进消息体（30min）
+        rabbitMqClient.sendDelay(messageBody2, 30 * 60 * 1000);  // sendDelay = 发到延迟交换机
 
         // 返回核心订单数据给前端展示
         return TrainOrderDto.builder()
@@ -899,8 +899,8 @@ public class TrainSeatService {
      *     第 n 次失败 → delay = (2^n - 1) 秒
      *
      * 注意：重试不是用递归或循环，而是发延迟 MQ 消息。
-     * 每次失败把 delay 计算好塞进消息，投递到 TTL 队列，
-     * 过期后消费者重新调用 batchRollbackSeat()——相当于每次重试是独立的消息驱动。
+     * 每次失败把 delay 计算好塞进消息，投递到延迟交换机，
+     * 到期后消费者重新调用 batchRollbackSeat()——相当于每次重试是独立的消息驱动。
      *
      * 为什么用指数退避而不是固定间隔？
      *   如果 DB 临时不可用（如连接池满了、主从切换），立即重试大概率也失败。
@@ -933,7 +933,7 @@ public class TrainSeatService {
             delayMillSeconds = delayMillSeconds * 2 + 1000;             // 指数退避：每次翻倍 + 1 秒
             messageBody.setDelay(delayMillSeconds);
 
-            // sendDelay — 发送到 TTL 队列，过期后经 DLX 路由到实际消费队列
+            // sendDelay — 发到延迟交换机，插件按 x-delay 到期后投递到延迟队列
             rabbitMqClient.sendDelay(messageBody, delayMillSeconds);
         }
     }

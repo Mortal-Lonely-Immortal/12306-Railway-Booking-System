@@ -341,7 +341,7 @@
               chinaMapChart = echarts.init(mapDom);
 
               // 加载中国 GeoJSON 并注册地图
-              fetch('https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json')
+              fetch('/js/china.json')
                 .then(r => r.json())
                 .then(geoJson => {
                   echarts.registerMap('china', geoJson);

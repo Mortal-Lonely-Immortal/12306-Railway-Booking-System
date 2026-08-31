@@ -30,6 +30,8 @@ import org.elasticsearch.client.RestClient;
 import org.elasticsearch.client.RestClientBuilder;
 // RestHighLevelClient（高级 REST 客户端）：封装了低级客户端，用对象方法调 ES API，不用手拼 JSON
 import org.elasticsearch.client.RestHighLevelClient;
+import java.io.IOException;
+import org.elasticsearch.client.Request;
 // ApplicationListener（应用事件监听器）：Spring 接口，监听 Spring 容器生命周期事件
 import org.springframework.context.ApplicationListener;
 // ContextRefreshedEvent（容器刷新完成事件）：Spring 容器初始化完毕后广播的事件
@@ -74,61 +76,54 @@ public class EsClient implements ApplicationListener<ContextRefreshedEvent> {
     /** 默认请求选项——封装 ES 请求的 HTTP 头，每条请求都带这个 */
     private RequestOptions requestOptions;
 
+    /** 最多等 ES 启动的秒数 */
+    private static final int MAX_WAIT_SECONDS = 60;
+    /** 重试间隔（秒） */
+    private static final int RETRY_INTERVAL_SECONDS = 3;
+
     // ==================== Spring 生命周期 ====================
 
     /**
-     * Spring 容器启动完成时自动调用（on = 当...时，Application = 应用，Event = 事件）
-     *
-     * ContextRefreshedEvent：Spring 容器把所有的 Bean 都初始化完之后广播的事件。
-     * 实现 ApplicationListener<ContextRefreshedEvent> 后，Spring 自动调这个方法。
-     *
-     * 逻辑：连 ES → 失败则等 1 秒重试一次
+     * Spring 容器刷新完成时，循环等待 ES 就绪后再初始化客户端。
+     * ES 没启动完就不往下走，避免容器启动到一半因为连不上 ES 而崩溃。
      */
     @Override
     public void onApplicationEvent(ContextRefreshedEvent contextRefreshedEvent) {
-        try {
-            initClient();                       // 正常初始化
-        } catch (Exception e) {
-            log.error("es client init exception", e);
+        int waited = 0;
+        while (waited < MAX_WAIT_SECONDS) {
             try {
-                Thread.sleep(1000);             // 等 1 秒再试——可能 ES 还没完全启动
-            } catch (Exception e1) {
-                // 线程被中断时忽略，继续重试
+                initClient();
+                log.info("es client ready, waited {}s", waited);
+                return;
+            } catch (Exception e) {
+                waited += RETRY_INTERVAL_SECONDS;
+                log.warn("es not ready yet, retrying in {}s (waited {}s / {}s)",
+                        RETRY_INTERVAL_SECONDS, waited, MAX_WAIT_SECONDS);
+                try {
+                    Thread.sleep(RETRY_INTERVAL_SECONDS * 1000L);
+                } catch (InterruptedException ignored) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
             }
-            initClient();                       // 重试
         }
+        log.error("es still not ready after {}s, giving up — service will start without ES", MAX_WAIT_SECONDS);
     }
 
     // ==================== 初始化 ====================
 
-    /**
-     * 初始化 ES 连接（Init = Initialize = 初始化，Client = 客户端）
-     *
-     * 步骤：
-     *   ① 建 HTTP 请求头
-     *   ② RestClient.builder(HttpHost) 建底层 HTTP 客户端 → 连 127.0.0.1:9200
-     *   ③ 设超时（连接超时 / 等响应超时 / 从连接池获取连接超时）
-     *   ④ 包一层 RestHighLevelClient（高级 API，用对象调不用手拼 JSON）
-     */
     private void initClient() {
-        log.info("es client init start");
-
-        // ① 建请求头数组——底层 HTTP 客户端用
         BasicHeader[] basicHeaders = new BasicHeader[]{
                 new BasicHeader("Accept", "application/json; charset=UTF-8")
         };
 
-        // ② 建 RequestOptions——上层高级 API 用，DEFAULT 基础上拼自定义头
         RequestOptions.Builder optionsBuilder = RequestOptions.DEFAULT.toBuilder();
         for (BasicHeader header : basicHeaders) {
             optionsBuilder.addHeader(header.getName(), header.getValue());
         }
         requestOptions = optionsBuilder.build();
 
-        // ③ RestClient.builder(HttpHost)：建底层 HTTP 客户端
         RestClientBuilder builder = RestClient.builder(new HttpHost("127.0.0.1", 9200, "http"));
-
-        // ④ setRequestConfigCallback：配超时参数
         builder.setDefaultHeaders(basicHeaders)
                 .setRequestConfigCallback((RequestConfig.Builder configBuilder) -> {
                     configBuilder.setConnectTimeout(CONNECT_TIMEOUT);
@@ -137,9 +132,13 @@ public class EsClient implements ApplicationListener<ContextRefreshedEvent> {
                     return configBuilder;
                 });
 
-        // ⑤ 构建 RestHighLevelClient
         restHighLevelClient = new RestHighLevelClient(builder);
-        log.info("es client init end");
+        // ES 6.2.4 没有 ping() 方法（6.5+ 才有），用 HEAD / 请求验证连接
+        try {
+            restHighLevelClient.getLowLevelClient().performRequest(new Request("HEAD", "/"));
+        } catch (IOException e) {
+            throw new RuntimeException("es ping failed", e);
+        }
     }
 
     // ==================== CRUD 操作 ====================

@@ -25,6 +25,8 @@ public class SysUser {
 
     private String operateIp;
 
+    private Integer role;
+
     public Integer getId() {
         return id;
     }
@@ -111,5 +113,13 @@ public class SysUser {
 
     public void setOperateIp(String operateIp) {
         this.operateIp = operateIp == null ? null : operateIp.trim();
+    }
+
+    public Integer getRole() {
+        return role;
+    }
+
+    public void setRole(Integer role) {
+        this.role = role;
     }
 }

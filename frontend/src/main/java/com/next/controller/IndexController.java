@@ -5,6 +5,7 @@ import com.next.dao.TrainStationMapper;
 import com.next.dao.TrainUserMapper;
 import com.next.model.TrainUser;
 import com.next.service.TrainStationService;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -57,8 +58,9 @@ public class IndexController {
             return JsonData.fail("该账号已被注册");
         }
 
+        String hashedPassword = new BCryptPasswordEncoder().encode(password);
         TrainUser.TrainUserBuilder builder = TrainUser.builder()
-                .name(name).password(password).status(1)
+                .name(name).password(hashedPassword).status(1)
                 .mail(account + "@test.com");
         if ("phone".equals(loginType)) {
             builder.telephone(account);
@@ -94,7 +96,21 @@ public class IndexController {
         if (user == null) {
             return JsonData.fail("账号不存在，请先注册");
         }
-        if (!user.getPassword().equals(password)) {
+        BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+        String storedPassword = user.getPassword();
+        boolean passwordMatch;
+
+        if (storedPassword != null && storedPassword.startsWith("$2a$")) {
+            // BCrypt 哈希
+            passwordMatch = encoder.matches(password, storedPassword);
+        } else {
+            // 旧明文密码兼容：明文比对，成功后自动升级为 BCrypt
+            passwordMatch = password.equals(storedPassword);
+            if (passwordMatch) {
+                trainUserMapper.updatePassword(user.getId(), encoder.encode(password));
+            }
+        }
+        if (!passwordMatch) {
             return JsonData.fail("密码错误");
         }
 
@@ -144,7 +160,22 @@ public class IndexController {
     @RequestMapping("/info.json")
     @ResponseBody
     public JsonData info(HttpServletRequest request) {
-        return JsonData.success(request.getSession().getAttribute("user"));
+        TrainUser user = (TrainUser) request.getSession().getAttribute("user");
+        if (user == null) {
+            return JsonData.success(null);
+        }
+        // 同时返回 CSRF token，省去一次额外请求
+        String token = (String) request.getSession().getAttribute("csrfToken");
+        if (token == null) {
+            byte[] bytes = new byte[32];
+            new java.security.SecureRandom().nextBytes(bytes);
+            token = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+            request.getSession().setAttribute("csrfToken", token);
+        }
+        Map<String, Object> result = new HashMap<>();
+        result.put("user", user);
+        result.put("csrfToken", token);
+        return JsonData.success(result);
     }
 
     @RequestMapping("/verify.json")
@@ -173,6 +204,23 @@ public class IndexController {
 
         request.getSession().setAttribute("user", user);
         return JsonData.success(user);
+    }
+
+    @RequestMapping("/csrf.json")
+    @ResponseBody
+    public JsonData csrf(HttpServletRequest request) {
+        TrainUser user = (TrainUser) request.getSession().getAttribute("user");
+        if (user == null) {
+            return JsonData.fail("未登录");
+        }
+        String token = (String) request.getSession().getAttribute("csrfToken");
+        if (token == null) {
+            byte[] bytes = new byte[32];
+            new java.security.SecureRandom().nextBytes(bytes);
+            token = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+            request.getSession().setAttribute("csrfToken", token);
+        }
+        return JsonData.success(token);
     }
 
     @RequestMapping("/verifyStatus.json")

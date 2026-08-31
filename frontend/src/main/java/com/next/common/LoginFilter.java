@@ -22,7 +22,9 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 // IOException（IO 异常）：response.getWriter() 写数据可能抛的受检异常
 import java.io.IOException;
+import java.security.SecureRandom;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -50,12 +52,9 @@ import java.util.Set;
 @WebFilter(urlPatterns = "/*")
 public class LoginFilter implements Filter {
 
-    /**
-     * 不需要登录就能访问的公开 URL（白名单 = Whitelist）
-     *
-     * 登录、注册、首页、车站列表等接口如果被拦截，用户连登录都没法登录，
-     * 所以这些路径直接放行，不检查 session。
-     */
+    private static final String CSRF_TOKEN_ATTR = "csrfToken";
+    private static final int CSRF_TOKEN_BYTES = 32;
+
     private static final Set<String> PUBLIC_PATHS = new HashSet<>(Arrays.asList(
         "/",
         "/login.json",
@@ -64,90 +63,81 @@ public class LoginFilter implements Filter {
         "/stationList.json",
         "/stationTree.json",
         "/info.json",
-        "/verifyStatus.json"
+        "/verifyStatus.json",
+        "/csrf.json",
+        "/rag/chat",
+        "/rag/ingest",
+        "/rag/documents",
+        "/rag/graph/chat",
+        "/rag/graph/rebuild",
+        "/rag/graph/stats"
     ));
 
-    /**
-     * 初始化（Init = Initialize = 初始化）：过滤器对象创建时调一次
-     *
-     * FilterConfig 参数：能拿到 web.xml 里配的 <init-param> 参数，本项目不配，所以空着
-     */
+    private SecureRandom secureRandom;
+
     @Override
     public void init(FilterConfig filterConfig) throws ServletException {
-        // 本项目不需要初始化逻辑
+        secureRandom = new SecureRandom();
     }
 
-    /**
-     * 销毁（Destroy = 销毁）：容器关闭、过滤器从内存卸载时调一次
-     */
     @Override
     public void destroy() {
-        // 本项目不需要清理逻辑
     }
 
-    /**
-     * 过滤器核心——每次请求都执行（Do = 执行，Filter = 过滤/检查）
-     *
-     * 三个参数说明：
-     *   servletRequest  = 通用请求对象，需要强转成 HttpServletRequest 才能调 getSession()
-     *   servletResponse = 通用响应对象，需要强转成 HttpServletResponse 才能调 getWriter()
-     *   filterChain     = 过滤器链，chain.doFilter() = 放行交给下一个过滤器或最终到达 Controller
-     *
-     * 强转（强制类型转换 = Cast）：(HttpServletRequest) servletRequest
-     *   因为 Filter 接口是通用的（不只服务于 HTTP），参数类型是通用 ServletRequest。
-     *   但我们是 Web 项目，实际运行时传进来的就是 HttpServletRequest，所以安全强转。
-     *
-     * @throws IOException       response.getWriter() 写 JSON 可能抛
-     * @throws ServletException  chain.doFilter() 后续处理可能抛
-     */
     @Override
     public void doFilter(ServletRequest servletRequest, ServletResponse servletResponse, FilterChain filterChain)
             throws IOException, ServletException {
 
-        // ① 强转——运行时传进来的实际上是 HTTP 类型，安全
         HttpServletRequest request = (HttpServletRequest) servletRequest;
         HttpServletResponse response = (HttpServletResponse) servletResponse;
 
-        // ② 白名单路径直接放行——不需要登录
         String path = request.getRequestURI();
-        // request.getContextPath() → 上下文路径，如 /frontend（本项目为空字符串）
-        // 去掉上下文前缀后匹配白名单
         String pathWithoutContext = path.substring(request.getContextPath().length());
         if (PUBLIC_PATHS.contains(pathWithoutContext)) {
             filterChain.doFilter(servletRequest, servletResponse);
             return;
         }
 
-        // ③ 从 session 取当前登录用户（白名单已放行，走到这里的一定是需要登录的请求）
-        // request.getSession() → 获取当前会话（session = 会话，一次登录期间有效）
-        // getAttribute("user") → 拿 session 里存的名为 "user" 的对象
-        // (TrainUser) → 强转成 TrainUser 类型
         TrainUser trainUser = (TrainUser) request.getSession().getAttribute("user");
-
-        // ③ 未登录 → 拦截，直接写 JSON 报错回去，不继续往下走
         if (trainUser == null) {
-            // ErrorCode.USER_NOT_LOGIN.getId()   = 2
-            // ErrorCode.USER_NOT_LOGIN.getDesc() = "用户未登录"
-            JsonData jsonData = JsonData.fail(ErrorCode.USER_NOT_LOGIN.getId(),
-                                              ErrorCode.USER_NOT_LOGIN.getDesc());
-
-            // setContentType：告诉浏览器"我返回的是 JSON，用 UTF-8 解码"，防止中文乱码
             response.setContentType("application/json;charset=UTF-8");
-
-            // response.getWriter().print(字符串)：把 JSON 字符串写入响应体
-            // JsonMapper.obj2String(jsonData)：把 JsonData 对象转成 {"ret":false,"code":2,"msg":"用户未登录"}
-            response.getWriter().print(JsonMapper.obj2String(jsonData));
-            return;   // 直接返回，不调 chain.doFilter()——Controller 不会被执行
+            String json = JsonMapper.obj2String(
+                JsonData.fail(ErrorCode.USER_NOT_LOGIN.getId(), ErrorCode.USER_NOT_LOGIN.getDesc()));
+            response.getWriter().print(json);
+            return;
         }
 
-        // ④ 已登录 → 把用户绑到当前线程，请求处理完自动清理
+        // 确保 session 中有 CSRF token
+        ensureCsrfToken(request);
+
+        // POST/PUT/DELETE/PATCH 请求校验 X-CSRF-TOKEN 请求头
+        String method = request.getMethod().toUpperCase();
+        if ("POST".equals(method) || "PUT".equals(method) || "DELETE".equals(method) || "PATCH".equals(method)) {
+            String sessionToken = (String) request.getSession().getAttribute(CSRF_TOKEN_ATTR);
+            String headerToken = request.getHeader("X-CSRF-TOKEN");
+            if (headerToken == null || !headerToken.equals(sessionToken)) {
+                response.setContentType("application/json;charset=UTF-8");
+                String json = JsonMapper.obj2String(
+                    JsonData.fail(ErrorCode.CSRF_ERROR.getId(), ErrorCode.CSRF_ERROR.getDesc()));
+                response.getWriter().print(json);
+                return;
+            }
+        }
+
         try {
             RequestHolder.add(trainUser);
-            // ⑤ 放行——交给下一个过滤器（或最终到达 Controller）
             filterChain.doFilter(servletRequest, servletResponse);
         } finally {
-            // 不管成功还是异常，请求结束时一定清理 ThreadLocal，防止内存泄漏
             RequestHolder.remove();
+        }
+    }
+
+    private void ensureCsrfToken(HttpServletRequest request) {
+        if (request.getSession().getAttribute(CSRF_TOKEN_ATTR) == null) {
+            byte[] bytes = new byte[CSRF_TOKEN_BYTES];
+            secureRandom.nextBytes(bytes);
+            String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+            request.getSession().setAttribute(CSRF_TOKEN_ATTR, token);
         }
     }
 }

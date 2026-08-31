@@ -14,6 +14,13 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 // @ResponseBody（响应体）：返回值直接写入 HTTP 响应体，不经过视图解析器跳 JSP
 import org.springframework.web.bind.annotation.ResponseBody;
 
+// DataAccessException（数据访问异常）：Spring 对 JDBC/MyBatis/SQL 异常的封装，数据库挂了/超时/SQL语法错都归这里
+import org.springframework.dao.DataAccessException;
+// HttpMessageNotReadableException（消息不可读异常）：前端 POST 的 JSON body 格式不对（如少了引号、字段类型不匹配）
+import org.springframework.http.converter.HttpMessageNotReadableException;
+// MultipartException（文件上传异常）：文件上传时出错（如文件太大、格式不支持、网络断了）
+import org.springframework.web.multipart.MultipartException;
+
 /**
  * 全局异常处理器（Global = 全局的，Exception = 异常，Handler = 处理器）
  *
@@ -66,7 +73,66 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * 处理受检异常（Exception = 所有异常的老祖宗）
+     * 处理数据库异常（DataAccessException = 数据访问异常）
+     *
+     * DataAccessException 是什么？
+     *   Spring 对 JDBC/MyBatis/JPA 等所有数据库异常的统一封装。MySQL 连接超时、SQL 语法错、
+     *   主键冲突、死锁……底层具体是哪个异常不重要，对调用方来说都是"数据库出问题了"。
+     *   和"系统异常"区分开的目的是：运维在日志里看到这个就知道是 DB 层的事，不用排查应用代码。
+     *
+     * @param ex  数据库抛出的异常（Spring 自动传入）
+     * @return    JsonData.fail("数据库异常")
+     */
+    @ExceptionHandler(value = DataAccessException.class)
+    @ResponseBody
+    public JsonData dataAccessExceptionHandler(DataAccessException ex) {
+        log.error("数据库异常", ex);
+        return JsonData.fail("数据库异常，请稍后尝试");
+    }
+
+    /**
+     * 处理请求体解析失败（HttpMessageNotReadable = HTTP 消息不可读）
+     *
+     * 什么时候触发？
+     *   前端 POST 的 JSON body 格式不对——比如少了引号、字段类型不匹配、
+     *   传了一个 String 但后端期望 Integer。Spring 在反序列化阶段就失败了，
+     *   还没到 Controller 方法体。
+     *
+     * 和 ParamException 的区别：
+     *   ParamException → Controller 收到了请求，参数值本身不合法（如 pageNo=-1）
+     *   HttpMessageNotReadableException → Controller 根本没收到请求，JSON 反序列化就炸了
+     *
+     * 用 log.warn 不用 log.error：这是前端传错格式，不是系统故障，不需要告警级别。
+     *
+     * @param ex  消息解析失败异常
+     * @return    JsonData.fail("请求参数格式不正确")
+     */
+    @ExceptionHandler(value = HttpMessageNotReadableException.class)
+    @ResponseBody
+    public JsonData httpMessageNotReadableExceptionHandler(HttpMessageNotReadableException ex) {
+        log.warn("请求参数解析失败: {}", ex.getMessage());
+        return JsonData.fail("请求参数格式不正确");
+    }
+
+    /**
+     * 处理文件操作异常（MultipartException = 文件上传异常，IOException = 输入输出异常）
+     *
+     * 覆盖场景：
+     *   MultipartException → 用户传的文件超过限制大小、格式不支持、请求不完整
+     *   IOException        → 文件读写失败，如磁盘满、在传输中断开连接
+     *
+     * @param ex  文件操作异常（Exception 是 MultipartException 和 IOException 的共同父类）
+     * @return    JsonData.fail("文件操作失败")
+     */
+    @ExceptionHandler(value = {MultipartException.class, java.io.IOException.class})
+    @ResponseBody
+    public JsonData ioExceptionHandler(Exception ex) {
+        log.error("文件操作异常", ex);
+        return JsonData.fail("文件操作失败，请稍后尝试");
+    }
+
+    /**
+     * 处理受检异常（Exception = 所有异常的祖宗）
      *
      * @ExceptionHandler(value = Exception.class)：
      *   接管所有 Exception 及其子类。Spring 先匹配最具体的类型，RuntimeException 走上面那个方法，

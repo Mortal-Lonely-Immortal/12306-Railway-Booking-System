@@ -8,12 +8,21 @@ import com.next.model.TrainUser;
 import com.next.param.CancelOrderParam;
 import com.next.param.GrabTicketParam;
 import com.next.param.SearchLeftCountParam;
+import dev.langchain4j.agent.tool.P;
+import dev.langchain4j.agent.tool.Tool;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.stream.Collectors;
 
+/**
+ * 订票相关的工具（给 Agent 做 Function Calling 用）
+ *
+ * 每个标了 @Tool 的方法 = 一个可被 LLM 调用的"工具"。
+ * LangChain4j 会根据方法签名和 @P 注解自动生成 JSON Schema（参数定义）发给 LLM，
+ * LLM 决定调用哪个工具、填什么参数，AiServices 再把结果回填，如此多轮直到出最终答案。
+ */
 @Service
 public class TrainBookingTools {
 
@@ -42,7 +51,11 @@ public class TrainBookingTools {
         return null;
     }
 
-    public String searchTrains(String fromStation, String toStation, String date) {
+    @Tool("根据出发站名、到达站名和出发日期搜索车次余票")
+    public String searchTrains(
+            @P("出发站名，如 北京、上海、三亚") String fromStation,
+            @P("到达站名，如 上海、杭州、东方") String toStation,
+            @P("出发日期，格式 yyyy-MM-dd，如 2026-06-18") String date) {
         Integer fromId = findStationId(fromStation);
         Integer toId = findStationId(toStation);
         if (fromId == null || toId == null) {
@@ -68,12 +81,17 @@ public class TrainBookingTools {
         return sb.toString().trim();
     }
 
-    public String bookTicket(String fromStation, String toStation, String date, String trainNumber) {
+    @Tool("为用户下单订票。需要出发站名、到达站名、出发日期和车次编号")
+    public String bookTicket(
+            @P("出发站名，如 北京、上海、三亚") String fromStation,
+            @P("到达站名，如 上海、杭州、东方") String toStation,
+            @P("出发日期，格式 yyyy-MM-dd，如 2026-06-18") String date,
+            @P("车次编号，如 G1、D311、K1805") String trainNumber) {
         TrainUser user = RequestHolder.getCurrentUser();
           if (user == null) {
             return "您尚未登录，请先登录后再下单。";
         }
-        
+
         if(user.getVerifyStatus() == null || user.getVerifyStatus() != 1)
         return "您还未通过实名认证，请先完成实名认证后再下单。";
 
@@ -129,6 +147,7 @@ public class TrainBookingTools {
         }
     }
 
+    @Tool("查询当前用户已添加的乘车人列表")
     public String listTravellers() {
         TrainUser user = RequestHolder.getCurrentUser();
         if (user == null) {
@@ -145,6 +164,7 @@ public class TrainBookingTools {
             .collect(Collectors.joining("\n"));
     }
 
+    @Tool("查询用户已有的订单列表")
     public String queryOrders() {
         TrainUser user = RequestHolder.getCurrentUser();
         if (user == null) {
@@ -163,7 +183,8 @@ public class TrainBookingTools {
             .collect(Collectors.joining("\n"));
     }
 
-    public String cancelTicket(String orderId) {
+    @Tool("取消已购买的车票订单")
+    public String cancelTicket(@P("订单号") String orderId) {
         TrainUser user = RequestHolder.getCurrentUser();
         if (user == null) {
             return "您尚未登录，请先登录后再取消订单。";

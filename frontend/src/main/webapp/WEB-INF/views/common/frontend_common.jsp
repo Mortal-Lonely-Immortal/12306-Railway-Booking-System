@@ -198,14 +198,86 @@
 
   /* Hero 横幅 — 首页大区块 */
   .hero {
-    text-align: center; padding: 60px 20px 40px;
+    position: relative; text-align: center;
+    padding: 64px 20px 44px;
+    overflow: hidden;
+  }
+  /* 背景几何装饰：左上放射线（呼应后台登录页的「全国高铁网」母题） */
+  .hero-geo {
+    position: absolute; top: 0; left: 0; width: 60vw; height: 100%;
+    z-index: 0; pointer-events: none; opacity: 0.07;
+  }
+  .hero-geo svg { width: 100%; height: 100%; }
+  /* 背景右上大圆环 — 太阳/目标母题 */
+  .hero-sun {
+    position: absolute; top: -18vh; right: -10vw;
+    width: 40vw; height: 40vw; max-width: 420px; max-height: 420px;
+    border: 5px solid var(--cr); border-radius: 50%;
+    z-index: 0; pointer-events: none; opacity: 0.14;
+  }
+  .hero-sun::after {
+    content: '';
+    position: absolute; top: -8%; left: -8%; width: 116%; height: 116%;
+    border: 2px solid var(--cr); border-radius: 50%;
+    animation: orbitSlow 60s linear infinite;
+  }
+  .hero > *:not(.hero-geo):not(.hero-sun) { position: relative; z-index: 1; }
+  .hero-tagline {
+    display: inline-block; margin-bottom: 20px;
+    font-size: 10px; font-weight: 800; letter-spacing: 0.3em;
+    color: var(--cr); border: 2px solid var(--ck); padding: 5px 14px 5px 18px;
+    background: var(--white);
   }
   .hero h1 {
-    font-size: 40px; font-weight: 900; letter-spacing: 0.04em;
-    color: var(--ck); line-height: 1.2;
+    font-size: 44px; font-weight: 900; letter-spacing: 0.04em;
+    color: var(--ck); line-height: 1.15;
   }
-  .hero h1 .accent { color: var(--cr); }
-  .hero p { margin-top: 12px; color: var(--text-dim); font-size: 16px; font-weight: 500; }
+  .hero h1 .accent {
+    color: var(--cr); position: relative;
+  }
+  .hero h1 .accent::after {
+    content: '';
+    position: absolute; left: 0; right: 0; bottom: -4px; height: 6px;
+    background: var(--cr); opacity: 0.22;
+  }
+  .hero p { margin-top: 16px; color: var(--text-dim); font-size: 16px; font-weight: 500; }
+
+  /* 热门路线跑马灯（Marquee = 无缝横向滚动） */
+  .hero-routes {
+    margin-top: 32px;
+    overflow: hidden; position: relative;
+    border-top: 2px solid var(--border-solid);
+    border-bottom: 2px solid var(--border-solid);
+    padding: 12px 0; background: var(--white);
+  }
+  .hero-routes::before, .hero-routes::after {
+    content: '';
+    position: absolute; top: 0; bottom: 0; width: 60px; z-index: 1; pointer-events: none;
+  }
+  .hero-routes::before { left: 0; background: linear-gradient(to right, var(--cw), transparent); }
+  .hero-routes::after { right: 0; background: linear-gradient(to left, var(--cw), transparent); }
+  .hero-routes-track {
+    display: inline-block; white-space: nowrap;
+    animation: marquee 32s linear infinite;
+  }
+  .hero-routes-track:hover { animation-play-state: paused; }
+  .hero-route {
+    display: inline-flex; align-items: center; gap: 10px;
+    margin: 0 26px; font-size: 12px; font-weight: 700;
+    color: var(--text-dim); letter-spacing: 0.05em;
+  }
+  .hero-route .r-arrow { color: var(--cr); font-weight: 900; }
+  .hero-route .r-dot {
+    width: 5px; height: 5px; background: var(--ck); flex-shrink: 0;
+  }
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-50%); }
+  }
+  @keyframes orbitSlow {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
+  }
 
   /* 余票数字特大显示 */
   .left-count {
@@ -275,13 +347,24 @@
     width: 56px; height: 56px;
     background: var(--ck); color: var(--cy);
     border: 3px solid var(--cr);
-    font-size: 24px; cursor: pointer;
+    cursor: pointer;
     display: flex; align-items: center; justify-content: center;
     box-shadow: 4px 4px 0 0 var(--cr);
     transition: all 0.15s;
   }
+  .chat-fab svg { width: 26px; height: 26px; }
   .chat-fab:hover { background: var(--cr); color: var(--white); }
   .chat-fab:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 0 var(--cr); }
+  /* 悬浮提示（Tooltip = 鼠标悬停提示） */
+  .chat-fab .fab-tip {
+    position: absolute; right: 64px; white-space: nowrap;
+    background: var(--white); color: var(--ck);
+    border: 2px solid var(--ck); box-shadow: 3px 3px 0 0 var(--cr);
+    padding: 4px 10px; font-size: 11px; font-weight: 800; letter-spacing: 0.04em;
+    opacity: 0; pointer-events: none; transform: translateX(6px);
+    transition: all 0.15s;
+  }
+  .chat-fab:hover .fab-tip { opacity: 1; transform: translateX(0); }
 
   .chat-panel {
     position: fixed; bottom: 92px; right: 24px; z-index: 998;
@@ -345,4 +428,16 @@
 	  .verify-badge.verified {
 	    color: #4caf50; border-color: #4caf50;
 	  }
+  /* ===== 响应式适配（移动端 / 窄屏）===== */
+  @media (max-width: 760px) {
+    .topbar { flex-wrap: wrap; height: auto; padding: 10px 14px; gap: 10px; }
+    .topbar-user { margin-left: 0; width: 100%; justify-content: flex-end; }
+    .form-row { flex-direction: column; gap: 0; }
+    .hero { padding: 40px 16px 28px; }
+    .hero h1 { font-size: 30px; }
+    .hero-sun { display: none; }
+    .main { padding: 16px 12px 48px; }
+    .chat-panel { width: calc(100vw - 32px); right: 16px; bottom: 88px; height: 60vh; }
+    .modal-box { width: calc(100vw - 32px); }
+  }
 </style>

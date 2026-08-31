@@ -145,6 +145,28 @@
       AND a.station_index &lt;= b.station_index
     ORDER BY tn.name
   </select>
+
+  <!--
+    getAllTrainStops：查所有车次的停靠站序列，供 GraphService 建 Neo4j 图谱用。
+
+    为什么把车次表 train_number 和停靠表 train_number_detail JOIN 起来一次查？
+      train_number_detail 一行 = 一个停靠站（from_station_id == to_station_id 表示当前站），
+      但只有 train_number_id 没有车次名；要建 Train 节点（含 name）必须 JOIN 车次表拿名字。
+
+    resultType="java.util.HashMap"：跨两表没有现成 model，和 getAllWithProvince 一个套路，
+      每行返一个 HashMap（列别名 = key）。seq 就是站序（station_index），决定车次经过顺序。
+
+    ORDER BY tn.id, d.station_index：按车次+站序排序，Java 端遍历时能顺序组装每条线路。
+  -->
+  <select id="getAllTrainStops" resultType="java.util.HashMap">
+    SELECT
+      tn.id AS trainId, tn.name AS trainName, tn.type AS type,
+      d.from_station_id AS stationId, d.station_index AS seq,
+      d.relative_minute AS relativeMinute, d.wait_minute AS waitMinute
+    FROM train_number tn
+    JOIN train_number_detail d ON d.train_number_id = tn.id
+    ORDER BY tn.id, d.station_index
+  </select>
   <update id="updateByPrimaryKey" parameterType="com.next.model.TrainNumber" >
     update train_number
     set name = #{name,jdbcType=VARCHAR},

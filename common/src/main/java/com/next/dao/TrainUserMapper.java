@@ -22,4 +22,7 @@ public interface TrainUserMapper {
     TrainUser selectByTelephone(String telephone);                  // selectByTelephone = 按手机号查用户（登录/注册去重用）
 
     TrainUser selectByStudentId(String studentId);                  // selectByStudentId = 按学号查用户（登录/注册去重用）
+
+    int updatePassword(@org.apache.ibatis.annotations.Param("id") Long id,
+                        @org.apache.ibatis.annotations.Param("password") String password);  // 明文密码升级为 BCrypt 哈希
 }

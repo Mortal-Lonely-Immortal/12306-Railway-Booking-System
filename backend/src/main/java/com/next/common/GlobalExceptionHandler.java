@@ -6,12 +6,19 @@ import com.next.exception.BusinessException;
 import com.next.exception.ParamException;
 // @Slf4j：Lombok 注解，编译时自动生成 log 对象，用来打印日志
 import lombok.extern.slf4j.Slf4j;
+
+// DataAccessException（数据访问异常）：Spring 对 JDBC/MyBatis/SQL 异常的封装，数据库挂了/超时/SQL语法错都归这里
+import org.springframework.dao.DataAccessException;
+// HttpMessageNotReadableException（消息不可读异常）：前端 POST 的 JSON body 格式不对（如少了引号、字段类型不匹配）
+import org.springframework.http.converter.HttpMessageNotReadableException;
 // @ControllerAdvice（控制器增强）：Spring 注解，拦截所有 Controller 抛出的异常，集中处理
 import org.springframework.web.bind.annotation.ControllerAdvice;
 // @ExceptionHandler（异常处理器）：Spring 注解，标记哪个方法处理哪种类型的异常
 import org.springframework.web.bind.annotation.ExceptionHandler;
 // @ResponseBody（响应体）：Spring 注解，方法的返回值直接写入 HTTP 响应体，转成 JSON 返回给前端
 import org.springframework.web.bind.annotation.ResponseBody;
+// MultipartException（文件上传异常）：文件上传时出错（如文件太大、格式不支持、网络断了）
+import org.springframework.web.multipart.MultipartException;
 
 /**
  * 全局异常处理器（Global = 全局，Exception = 异常，Handler = 处理器）
@@ -59,6 +66,56 @@ public class GlobalExceptionHandler {
         // 其他未知异常，不暴露内部细节，返回笼统提示
         return JsonData.fail("系统异常，请稍后尝试");
     }
+    /**
+     * 处理数据库异常（DataAccessException = 数据访问异常）
+     *
+     * Spring 对 JDBC/MyBatis 所有 DB 异常的统一封装——连接超时、SQL 语法错、主键冲突都归这里。
+     * 和"系统异常"区分开的目的：运维在日志里看到这个就知道是 DB 层的问题。
+     *
+     * @param ex  数据库异常
+     * @return    JsonData.fail("数据服务异常")
+     */
+    @ExceptionHandler(value = DataAccessException.class)
+    @ResponseBody
+    public JsonData dataAccessExceptionHandler(DataAccessException ex) {
+        log.error("数据库异常", ex);
+        return JsonData.fail("数据服务异常，请稍后尝试");
+    }
+
+    /**
+     * 处理请求体解析失败（HttpMessageNotReadable = HTTP 消息不可读）
+     *
+     * 前端 POST 的 JSON body 格式不对时触发——少引号、字段类型不匹配等。
+     * 和 ParamException 的区别：ParamException 是参数值本身不合法（如 pageNo=-1），
+     * 这个是 JSON 反序列化阶段就炸了，Controller 根本没收到请求。
+     *
+     * 用 log.warn 不用 log.error：前端传错格式不是系统故障。
+     *
+     * @param ex  消息解析失败异常
+     * @return    JsonData.fail("请求参数格式不正确")
+     */
+    @ExceptionHandler(value = HttpMessageNotReadableException.class)
+    @ResponseBody
+    public JsonData httpMessageNotReadableExceptionHandler(HttpMessageNotReadableException ex) {
+        log.warn("请求参数解析失败: {}", ex.getMessage());
+        return JsonData.fail("请求参数格式不正确");
+    }
+
+    /**
+     * 处理文件操作异常（MultipartException = 文件上传异常，IOException = IO 异常）
+     *
+     * 覆盖：文件超过大小限制、格式不支持、磁盘满、传输中断开连接等。
+     *
+     * @param ex  文件操作异常
+     * @return    JsonData.fail("文件操作失败")
+     */
+    @ExceptionHandler(value = {MultipartException.class, java.io.IOException.class})
+    @ResponseBody
+    public JsonData ioExceptionHandler(Exception ex) {
+        log.error("文件操作异常", ex);
+        return JsonData.fail("文件操作失败，请稍后尝试");
+    }
+
 
     /**
      * 捕获 Error（比 Exception 更严重的错误，如 JVM 内存溢出 OutOfMemoryError）

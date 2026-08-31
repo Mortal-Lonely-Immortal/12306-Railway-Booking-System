@@ -63,6 +63,7 @@ public class AdminController {
         SysUser sysUser = new SysUser();                          // ★ 修复：SysUser 没有 @Builder，改为手动 new + setter
         sysUser.setId(1);
         sysUser.setUsername("admin");
+        sysUser.setRole(1);
         request.getSession().setAttribute("user", sysUser);       // setAttribute → 把用户对象放进 session，标记已登录
         response.sendRedirect("/admin/index.page");               // 模拟登录成功后跳转后台首页
     }

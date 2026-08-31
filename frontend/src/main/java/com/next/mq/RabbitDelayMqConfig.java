@@ -48,7 +48,7 @@ public class RabbitDelayMqConfig {
     }
 
     /**
-     * 定义延迟队列——消息在此挂起直到 TTL 到期变成死信
+     * 定义延迟队列——延迟交换机插件到期后把消息投递到这里等待消费
      */
     @Bean("delayNotifyQueue")
     public Queue delayNotifyQueue() {

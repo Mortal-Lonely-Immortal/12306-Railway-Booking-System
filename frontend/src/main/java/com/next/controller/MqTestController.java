@@ -25,7 +25,7 @@ import javax.annotation.Resource;
  * <p><b>消息类型说明：</b><br>
  *   普通消息（send）：发到队列，消费者立即处理。（本项目用于：订单创建通知、支付成功通知）<br>
  *   延迟消息（sendDelay）：发到队列后，过了指定时间才投递给消费者。（本项目用于：订单超时未支付检查）<br>
- *   延迟消息原理——RabbitMQ 用死信交换机（DLX = Dead Letter Exchange）+ 消息 TTL 实现。</p>
+ *   延迟消息原理——RabbitMQ 用 rabbitmq_delayed_message_exchange 延迟交换机插件 + x-delay 头实现。</p>
  */
 @Controller
 @RequestMapping("/mq")

@@ -16,10 +16,10 @@ package com.next.mq;
  *   COMMON_*（普通队列）→ 即时处理：如扣库存、发短信，消息一到就消费
  *   DELAY_*（延迟队列） → 延时处理：如"30分钟后检查支付状态"，消息先挂起，到时间再消费
  *
- *   延迟队列原理（RabbitMQ 没有原生的延迟队列，靠死信交换机 DLX 模拟）：
- *     消息发到 DELAY_EXCHANGE → 进入 DELAY_QUEUE（设置了 TTL 过期时间）
- *     → 过期后自动转发到死信交换机 → 死信交换机按 routing key 投递到普通队列 → 消费者处理
- *     （TTL = Time To Live = 存活时间，DLX = Dead Letter Exchange = 死信交换机）
+ *   延迟队列原理（靠 rabbitmq_delayed_message_exchange 延迟交换机插件实现）：
+ *     消息发到 DELAY_EXCHANGE（setDelayed(true) 标记为延迟模式）时带上 x-delay 头
+ *     → 插件按 x-delay 毫秒数挂起消息，到期后按 routing key 投递到 DELAY_QUEUE → 消费者处理
+ *     （DELAY = 延迟，x-delay = 消息头上的延迟时间属性，单位毫秒）
  */
 public class QueueConstants {
 
@@ -36,13 +36,13 @@ public class QueueConstants {
 
     // ==================== 延迟队列（延时消费） ====================
 
-    /** 延迟交换机名称（DELAY = 延迟），处理延时消息的交换机 */
+    /** 延迟交换机名称（DELAY = 延迟），setDelayed(true) 标记为延迟模式，处理延时消息的交换机 */
     public static final String DELAY_EXCHANGE = "user_exchange";
 
-    /** 延迟队列名称，设置了 TTL 的消息在此挂起，过期后自动转入死信队列 */
+    /** 延迟队列名称，延迟交换机插件到期后把消息投递到这里等待消费 */
     public static final String DELAY_QUEUE = "user_queue";
 
-    /** 延迟路由键，死信交换机用它把过期消息投回普通队列 */
+    /** 延迟路由键，延迟交换机插件到期后用它把消息投进延迟队列 */
     public static final String DELAY_ROUTING = "user_routing";
 
 }

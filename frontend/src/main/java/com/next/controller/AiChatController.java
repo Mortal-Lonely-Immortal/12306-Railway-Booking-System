@@ -3,7 +3,7 @@ package com.next.controller;
 import com.next.common.JsonData;
 import com.next.common.RequestHolder;
 import com.next.model.TrainUser;
-import com.next.service.DeepSeekFunctionCallingService;
+import com.next.service.LangChain4jAssistantService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,7 +16,7 @@ import java.util.UUID;
 public class AiChatController {
 
     @Autowired
-    private DeepSeekFunctionCallingService aiService;
+    private LangChain4jAssistantService aiService;
 
     /**
      * 聊天接口（同步返回，含 Function Calling）

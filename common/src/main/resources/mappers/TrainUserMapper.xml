@@ -100,4 +100,7 @@
   <select id="getAll" resultMap="BaseResultMap">
     select <include refid="Base_Column_List" /> from train_user
   </select>
+  <update id="updatePassword">
+    update train_user set password = #{password} where id = #{id}
+  </update>
 </mapper>

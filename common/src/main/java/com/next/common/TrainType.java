@@ -19,7 +19,7 @@ import lombok.Getter;
 @Getter
 public enum TrainType {
 
-    CRH2(1220),   // CRH2 车型，1220 个座位
+    CRH2(1222),   // CRH2 车型，1222 个座位
     CRH5(1244);   // CRH5 车型，1244 个座位
 
     /** 该车型的座位总数（决定了这趟车能卖多少张坐票） */
